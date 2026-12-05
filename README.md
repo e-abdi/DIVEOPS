@@ -1,0 +1,72 @@
+# Glider Console
+
+A standalone GUI for talking to Slocum gliders over the Freewave serial link
+(COM port, 115200-8N1, no flow control) during lab testing and field
+operations. No internet connection is required at any point — everything
+runs locally.
+
+This replaces the ZOC terminal macros (`SlocumGliderG3_LAB_ONLY.zoc`) that
+were previously used for this, with the same set of commands reorganized
+into a GUI that's easier to grow over time (file transfer and glider-data
+visualization are planned next).
+
+## Running
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+./run.sh
+```
+
+On Linux, your user usually needs to be in the `dialout` group to access
+serial ports without sudo:
+
+```bash
+sudo usermod -aG dialout $USER   # then log out/in
+```
+
+## Using it
+
+1. Pick the serial port the Freewave radio shows up as (`Refresh` if it's
+   not listed yet) and click **Connect**. Baud defaults to 115200.
+2. Command buttons are grouped into tabs on the right (Status, Ballasting,
+   Reporting, etc.) mirroring the old ZOC macro groups.
+   - A plain button sends its command immediately.
+   - A button whose tooltip ends in "(fills input, not sent)" only fills
+     the command box — finish/check the command, then press Enter. This
+     matches buttons in the original ZOC file that didn't auto-send either
+     (e.g. templates like `zs ...`, `put c_de_oil_vol ...`).
+   - Buttons in red ask for confirmation first (`exit reset`,
+     `boot app`, arming the weight drop, etc.) — anything hard to undo.
+3. The command line at the bottom supports Up/Down for command history.
+4. Check **Log session to file** to record the full session (sent and
+   received) with timestamps under `logs/`, for lab-test records.
+
+## Customizing the buttons
+
+Edit `glider_console/config/buttons.json` — no code changes needed. Each
+group is `{"name": ..., "buttons": [...]}`; each button is:
+
+```json
+{ "label": "put de_oil_vol 0", "command": "put c_de_oil_vol 0", "cr": true }
+```
+
+- `cr: true` sends the command immediately with a trailing carriage return
+  (what GliderDOS expects).
+- `cr: false` just fills the input box, for commands you want to
+  review/complete before sending.
+- `confirm: true` (optional) adds a yes/no prompt before sending.
+
+Reorder buttons/groups freely, or use the **Reload Buttons** toolbar button
+to pick up config changes without restarting the app.
+
+To temporarily hide a whole group (e.g. a sensor you don't currently carry)
+without deleting it, add `"enabled": false` to that group instead of
+removing it — see the `MicroRider` group for an example.
+
+## Roadmap
+
+- File transfer (ZMODEM `zs`/`zr`, XMODEM) with progress UI.
+- Live glider-data visualization (dive profiles, sensor plots).
+- Windows build (same codebase; packaged with PyInstaller).

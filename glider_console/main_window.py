@@ -1,0 +1,266 @@
+from __future__ import annotations
+
+import datetime
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QTextCursor
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
+
+from . import config_loader
+from .button_panel import ButtonPanel
+from .serial_link import SerialLink, list_ports
+
+BAUD_RATES = ["115200", "57600", "38400", "19200", "9600"]
+LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
+MAX_HISTORY = 200
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Glider Console")
+        self.resize(1200, 760)
+
+        self._link = SerialLink()
+        self._link.data_received.connect(self._on_data_received)
+        self._link.connected.connect(self._on_connected)
+        self._link.disconnected.connect(self._on_disconnected)
+        self._link.error.connect(self._on_error)
+
+        self._log_file = None
+        self._history: list[str] = []
+        self._history_index = 0
+
+        self._build_ui()
+        self._refresh_ports()
+        self._load_buttons()
+
+    # ---- UI construction -------------------------------------------------
+
+    def _build_ui(self) -> None:
+        central = QWidget()
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+
+        root.addLayout(self._build_connection_bar())
+
+        splitter = QSplitter(Qt.Horizontal)
+        splitter.addWidget(self._build_terminal_side())
+        self.button_panel = ButtonPanel()
+        self.button_panel.send_command.connect(self._send_command)
+        self.button_panel.fill_command.connect(self._fill_command)
+        splitter.addWidget(self.button_panel)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 2)
+        root.addWidget(splitter)
+
+    def _build_connection_bar(self) -> QHBoxLayout:
+        bar = QHBoxLayout()
+
+        bar.addWidget(QLabel("Port:"))
+        self.port_combo = QComboBox()
+        self.port_combo.setMinimumWidth(140)
+        bar.addWidget(self.port_combo)
+
+        refresh_button = QPushButton("Refresh")
+        refresh_button.clicked.connect(self._refresh_ports)
+        bar.addWidget(refresh_button)
+
+        bar.addWidget(QLabel("Baud:"))
+        self.baud_combo = QComboBox()
+        self.baud_combo.addItems(BAUD_RATES)
+        self.baud_combo.setCurrentText("115200")
+        bar.addWidget(self.baud_combo)
+
+        self.connect_button = QPushButton("Connect")
+        self.connect_button.clicked.connect(self._toggle_connection)
+        bar.addWidget(self.connect_button)
+
+        self.status_label = QLabel("Disconnected")
+        self.status_label.setStyleSheet("color: #b00000; font-weight: bold;")
+        bar.addWidget(self.status_label)
+
+        bar.addStretch(1)
+
+        self.log_checkbox = QCheckBox("Log session to file")
+        self.log_checkbox.toggled.connect(self._toggle_logging)
+        bar.addWidget(self.log_checkbox)
+
+        reload_button = QPushButton("Reload Buttons")
+        reload_button.clicked.connect(self._load_buttons)
+        bar.addWidget(reload_button)
+
+        return bar
+
+    def _build_terminal_side(self) -> QWidget:
+        container = QWidget()
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        self.terminal = QPlainTextEdit()
+        self.terminal.setReadOnly(True)
+        self.terminal.setFont(QFont("DejaVu Sans Mono", 10))
+        self.terminal.setMaximumBlockCount(10000)
+        layout.addWidget(self.terminal)
+
+        input_row = QHBoxLayout()
+        self.command_input = QLineEdit()
+        self.command_input.setFont(QFont("DejaVu Sans Mono", 10))
+        self.command_input.setPlaceholderText("Type a command and press Enter...")
+        self.command_input.returnPressed.connect(self._send_from_input)
+        self.command_input.installEventFilter(self)
+        input_row.addWidget(self.command_input)
+
+        send_button = QPushButton("Send")
+        send_button.clicked.connect(self._send_from_input)
+        input_row.addWidget(send_button)
+
+        layout.addLayout(input_row)
+        return container
+
+    # ---- connection handling ---------------------------------------------
+
+    def _refresh_ports(self) -> None:
+        current = self.port_combo.currentText()
+        self.port_combo.clear()
+        ports = list_ports()  # USB-to-serial adapters sorted first
+        self.port_combo.addItems(ports)
+        if self._link.is_open and current in ports:
+            # Keep whatever is already connected selected.
+            self.port_combo.setCurrentText(current)
+        elif ports:
+            # Otherwise default to the top entry, which is a USB adapter
+            # (e.g. the Freewave dongle) if one is plugged in.
+            self.port_combo.setCurrentIndex(0)
+
+    def _toggle_connection(self) -> None:
+        if self._link.is_open:
+            self._link.close()
+            return
+        port = self.port_combo.currentText()
+        if not port:
+            QMessageBox.warning(self, "No port selected", "Select a serial port first.")
+            return
+        baud = int(self.baud_combo.currentText())
+        self._link.open(port, baud)
+
+    def _on_connected(self, port: str) -> None:
+        self.status_label.setText(f"Connected: {port}")
+        self.status_label.setStyleSheet("color: #007000; font-weight: bold;")
+        self.connect_button.setText("Disconnect")
+        self._append_terminal(f"\n--- Connected to {port} ---\n", is_system=True)
+
+    def _on_disconnected(self) -> None:
+        self.status_label.setText("Disconnected")
+        self.status_label.setStyleSheet("color: #b00000; font-weight: bold;")
+        self.connect_button.setText("Connect")
+        self._append_terminal("\n--- Disconnected ---\n", is_system=True)
+
+    def _on_error(self, message: str) -> None:
+        QMessageBox.critical(self, "Serial error", message)
+
+    # ---- command sending ---------------------------------------------------
+
+    def _send_command(self, command: str) -> None:
+        if not self._link.is_open:
+            QMessageBox.warning(self, "Not connected", "Connect to the glider first.")
+            return
+        self._link.send(command + "\r")
+        self._append_terminal(command + "\n", is_sent=True)
+        self._remember(command)
+
+    def _fill_command(self, command: str) -> None:
+        self.command_input.setText(command)
+        self.command_input.setFocus()
+        self.command_input.setCursorPosition(len(command))
+
+    def _send_from_input(self) -> None:
+        text = self.command_input.text()
+        if not text:
+            return
+        self.command_input.clear()
+        self._send_command(text)
+
+    def _remember(self, command: str) -> None:
+        self._history.append(command)
+        if len(self._history) > MAX_HISTORY:
+            self._history.pop(0)
+        self._history_index = len(self._history)
+
+    def eventFilter(self, obj, event):  # noqa: N802 (Qt override)
+        if obj is self.command_input and event.type() == event.Type.KeyPress:
+            if event.key() == Qt.Key_Up:
+                self._history_step(-1)
+                return True
+            if event.key() == Qt.Key_Down:
+                self._history_step(1)
+                return True
+        return super().eventFilter(obj, event)
+
+    def _history_step(self, direction: int) -> None:
+        if not self._history:
+            return
+        self._history_index = max(0, min(len(self._history), self._history_index + direction))
+        if self._history_index == len(self._history):
+            self.command_input.clear()
+        else:
+            self.command_input.setText(self._history[self._history_index])
+
+    # ---- terminal / logging ------------------------------------------------
+
+    def _on_data_received(self, chunk: bytes) -> None:
+        text = chunk.decode("latin-1", errors="replace")
+        self._append_terminal(text)
+
+    def _append_terminal(self, text: str, is_sent: bool = False, is_system: bool = False) -> None:
+        cursor = self.terminal.textCursor()
+        cursor.movePosition(QTextCursor.End)
+        self.terminal.setTextCursor(cursor)
+        self.terminal.insertPlainText(text)
+        self.terminal.ensureCursorVisible()
+        if self._log_file is not None:
+            tag = ">> " if is_sent else ("## " if is_system else "")
+            self._log_file.write(tag + text)
+            self._log_file.flush()
+
+    def _toggle_logging(self, enabled: bool) -> None:
+        if enabled:
+            LOG_DIR.mkdir(exist_ok=True)
+            stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            log_path = LOG_DIR / f"session-{stamp}.log"
+            self._log_file = open(log_path, "a", encoding="utf-8")
+            self._append_terminal(f"\n--- Logging to {log_path} ---\n", is_system=True)
+        else:
+            if self._log_file is not None:
+                self._log_file.close()
+            self._log_file = None
+
+    # ---- buttons ------------------------------------------------------------
+
+    def _load_buttons(self) -> None:
+        try:
+            groups = config_loader.load_buttons()
+        except config_loader.ConfigError as exc:
+            QMessageBox.critical(self, "Button config error", str(exc))
+            return
+        self.button_panel.set_groups(groups)
+
+    def closeEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        self._link.close()
+        if self._log_file is not None:
+            self._log_file.close()
+        super().closeEvent(event)

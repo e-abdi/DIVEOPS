@@ -1,0 +1,175 @@
+{
+  "_comment": "Command button layout for Glider Console. Edit freely: reorder buttons, move them between groups, add new groups. 'cr': true sends the command immediately (with a carriage return, as GliderDOS expects). 'cr': false only fills the command box so you can finish/check it before pressing Enter. 'confirm': true pops a yes/no dialog before sending (use for anything destructive or hard to undo). 'enabled': false on a group hides its tab without deleting it.",
+  "groups": [
+    {
+      "name": "Status",
+      "buttons": [
+        { "label": "where", "command": "where", "cr": true },
+        { "label": "use", "command": "use", "cr": true },
+        { "label": "ver", "command": "ver", "cr": true },
+        { "label": "date", "command": "Date", "cr": true },
+        { "label": "dir config", "command": "dir config", "cr": true },
+        { "label": "dir app", "command": "dir app", "cr": true },
+        { "label": "get veh temp", "command": "get m_veh_temp", "cr": true },
+        { "label": "test devices", "command": "test devices", "cr": true }
+      ]
+    },
+    {
+      "name": "Power / Lab Mode",
+      "buttons": [
+        { "label": "lab_mode on", "command": "lab_mode on", "cr": true },
+        { "label": "lab_mode off", "command": "lab_mode off", "cr": true, "confirm": true },
+        { "label": "sync_time", "command": "sync_time", "cr": true },
+        { "label": "zero_ocean_pressure", "command": "zero_ocean_pressure", "cr": true },
+        { "label": "clrdeverrs", "command": "clrdeverrs", "cr": true },
+        { "label": "logging on", "command": "logging on", "cr": true },
+        { "label": "logging off", "command": "logging off", "cr": true },
+        { "label": "boot app", "command": "boot app", "cr": true, "confirm": true },
+        { "label": "exit reset", "command": "exit reset", "cr": true, "confirm": true }
+      ]
+    },
+    {
+      "name": "Ballasting",
+      "buttons": [
+        { "label": "ballast", "command": "ballast", "cr": true },
+        { "label": "get ballast_pumped", "command": "get m_ballast_pumped", "cr": true },
+        { "label": "get battpos/oilvol/airpump", "command": "get m_battpos m_de_oil_vol c_air_pump", "cr": true },
+        { "label": "put ballast_pumped ...", "command": "put c_ballast_pumped ", "cr": false },
+        { "label": "put ballast_pumped 600", "command": "put c_ballast_pumped 600", "cr": true },
+        { "label": "put de_oil_vol ...", "command": "put c_de_oil_vol ", "cr": false },
+        { "label": "put de_oil_vol 0", "command": "put c_de_oil_vol 0", "cr": true },
+        { "label": "put de_oil_vol -430", "command": "put c_de_oil_vol -430", "cr": true },
+        { "label": "put air_pump 0", "command": "put c_air_pump 0", "cr": true },
+        { "label": "put air_pump 1", "command": "put c_air_pump 1", "cr": true },
+        { "label": "put battpos ...", "command": "put c_battpos ", "cr": false },
+        { "label": "put battpos 0", "command": "put c_battpos 0", "cr": true },
+        { "label": "put battpos -0.25", "command": "put c_battpos -0.25", "cr": true },
+        { "label": "put battpos 0.25", "command": "put c_battpos 0.25", "cr": true },
+        { "label": "put deadz_width 5", "command": "put f_de_oil_vol_deadz_width 5", "cr": true }
+      ]
+    },
+    {
+      "name": "Reporting",
+      "buttons": [
+        { "label": "report clearall", "command": "report clearall", "cr": true },
+        { "label": "+ vacuum", "command": "report ++ m_vacuum", "cr": true },
+        { "label": "+ de_oil_vol", "command": "report ++ m_de_oil_vol", "cr": true },
+        { "label": "+ roll", "command": "report ++ m_roll", "cr": true },
+        { "label": "+ pitch", "command": "report ++ m_pitch", "cr": true },
+        { "label": "+ pitch/battpos", "command": "report ++ m_pitch m_battpos", "cr": true },
+        { "label": "+ fin/c_fin", "command": "report ++ m_fin c_fin", "cr": true },
+        { "label": "+ fin", "command": "report ++ m_fin", "cr": true },
+        { "label": "+ battpos", "command": "report ++ m_battpos", "cr": true },
+        { "label": "+ battpos/oilvol/fin", "command": "report ++ m_battpos m_de_oil_vol m_fin", "cr": true },
+        { "label": "+ thruster_current", "command": "report ++ m_thruster_current", "cr": true },
+        { "label": "+ heading/pitch/roll", "command": "report ++ m_heading m_pitch m_roll", "cr": true },
+        { "label": "+ depth/pressure", "command": "report ++ m_depth m_pressure", "cr": true },
+        { "label": "+ altimeter_voltage", "command": "report ++ m_altimeter_voltage", "cr": true },
+        { "label": "+ BMS currents", "command": "report ++ m_bms_pitch_current m_bms_aft_current", "cr": true }
+      ]
+    },
+    {
+      "name": "Devices (use)",
+      "buttons": [
+        { "label": "use none", "command": "use none", "cr": true },
+        { "label": "use + attitude_rev", "command": "use + attitude_rev", "cr": true },
+        { "label": "use - attitude_rev/hd_pump/iridium", "command": "use - attitude_rev hd_pump iridium", "cr": true },
+        { "label": "use - iridium/hd_pump", "command": "use - iridium hd_pump", "cr": true },
+        { "label": "use - iridium/hd_pump/attitude_rev", "command": "use - iridium hd_pump attitude_rev", "cr": false }
+      ]
+    },
+    {
+      "name": "Actuators & Test",
+      "buttons": [
+        { "label": "wiggle on", "command": "wiggle on", "cr": true },
+        { "label": "wiggle off", "command": "wiggle off", "cr": true },
+        { "label": "thruster on (30)", "command": "put c_thruster_on 30", "cr": true },
+        { "label": "thruster off", "command": "put c_thruster_on 0", "cr": true },
+        { "label": "recovery on", "command": "put c_recovery_on 1", "cr": true },
+        { "label": "recovery off", "command": "put c_recovery_on 0", "cr": true },
+        { "label": "weight_drop ON", "command": "put c_weight_drop 1", "cr": true, "confirm": true },
+        { "label": "weight_drop off", "command": "put c_weight_drop 0", "cr": true },
+        { "label": "m_weight_drop 0", "command": "put m_weight_drop 0", "cr": true },
+        { "label": "gps_on 3", "command": "put c_gps_on 3", "cr": true },
+        { "label": "gps_on 1", "command": "put c_gps_on 1", "cr": true },
+        { "label": "argos_on 3", "command": "put c_argos_on 3", "cr": true },
+        { "label": "argos_on 0", "command": "put c_argos_on 0", "cr": true },
+        { "label": "callback 30", "command": "callback 30", "cr": true },
+        { "label": "callback 0 0", "command": "callback 0 0", "cr": true },
+        { "label": "callback 0 1", "command": "callback 0 1", "cr": true },
+        { "label": "alt_time 0", "command": "put c_alt_time 0", "cr": true },
+        { "label": "alt_time -1", "command": "put c_alt_time -1", "cr": true },
+        { "label": "strobe on", "command": "strobe on", "cr": true },
+        { "label": "strobe off", "command": "strobe off", "cr": true },
+        { "label": "max_time_in_gliderdos 36000", "command": "put u_max_time_in_gliderdos 36000", "cr": true }
+      ]
+    },
+    {
+      "name": "Science & Sensors",
+      "buttons": [
+        { "label": "consci", "command": "consci", "cr": true },
+        { "label": "loadmission sci_on.mi", "command": "loadmission sci_on.mi", "cr": true },
+        { "label": "loadmission sci_off.mi", "command": "loadmission sci_off.mi", "cr": true },
+        { "label": "UVP6 UART ...", "command": "uart j5 38400 c 1", "cr": false },
+        { "label": "debug BSD", "command": "put u_extctl_debug 4", "cr": true },
+        { "label": "type proglets.dat", "command": "type c:\\config\\proglets.dat", "cr": true },
+        { "label": "zs proglets.dat", "command": "zs c:\\config\\proglets.dat", "cr": true },
+        { "label": "type config ...", "command": "type c:\\config", "cr": false },
+        { "label": "MicroRider talk ...", "command": "u4stalk 4 9600 x 0", "cr": false },
+        { "label": "CTD (SBMB2) talk ...", "command": "u4stalk 0 9600 c 0", "cr": false },
+        { "label": "CTD (STM32) talk ...", "command": "uart j0 9600 c 0", "cr": false },
+        { "label": "AADI (STM32) talk ...", "command": "uart j1 9600 c 2", "cr": false },
+        { "label": "AADI (SBMB2) talk ...", "command": "u4stalk 1 9600 x 2", "cr": false }
+      ]
+    },
+    {
+      "name": "Simulation",
+      "buttons": [
+        { "label": "just_electronics", "command": "just_electronics", "cr": true },
+        { "label": "on_bench", "command": "on_bench", "cr": true },
+        { "label": "capture simul.sim", "command": "capture c:\\config\\simul.sim", "cr": true },
+        { "label": "type simul.sim", "command": "type c:\\config\\simul.sim", "cr": true },
+        { "label": "loadmission loadsim.mi", "command": "loadmission loadsim.mi", "cr": true },
+        { "label": "loadmission ab_init.mi", "command": "loadmission ab_init.mi", "cr": true },
+        { "label": "diveclimb_msg_print 99", "command": "put u_diveclimb_msg_print 99", "cr": true },
+        { "label": "simul?", "command": "simul?", "cr": true }
+      ]
+    },
+    {
+      "name": "Battery",
+      "buttons": [
+        { "label": "talk battery", "command": "talk battery", "cr": true },
+        { "label": "get emergency batt voltage", "command": "get m_bms_emergency_battery_voltage", "cr": true },
+        { "label": "get main batt voltage", "command": "get m_bms_main_battery_voltage", "cr": true },
+        { "label": "get coulomb_current", "command": "get m_coulomb_current", "cr": true }
+      ]
+    },
+    {
+      "name": "MicroRider",
+      "enabled": false,
+      "_comment": "Not currently in use on our gliders; disabled rather than deleted in case that changes.",
+      "buttons": [
+        { "label": "odas5ir -c all", "command": "odas5ir -f setup.cfg -c all", "cr": true },
+        { "label": "odas5ir -c 5", "command": "odas5ir -f setup.cfg -c 5", "cr": true },
+        { "label": "odas5ir -l 3000 -t 60", "command": "odas5ir -f setup.cfg -l 3000 -t 60", "cr": true },
+        { "label": "odas5ir -l 3000 -t 60 -d -n", "command": "odas5ir -f setup.cfg -l 3000 -t 60 -d -n", "cr": true },
+        { "label": "type setup.cfg", "command": "type setup.cfg", "cr": true },
+        { "label": "odas5ir ...", "command": "odas5ir -f setup.cfg ", "cr": false }
+      ]
+    },
+    {
+      "name": "File Transfer",
+      "buttons": [
+        { "label": "zr (receive)", "command": "zr", "cr": true },
+        { "label": "send *.*", "command": "send *.*", "cr": true },
+        { "label": "zs ...", "command": "zs ", "cr": false },
+        { "label": "zs config\\...", "command": "zs config\\", "cr": false },
+        { "label": "run status.mi", "command": "run status.mi", "cr": false },
+        { "label": "run uib01amr.mi", "command": "run uib01amr.mi", "cr": false },
+        { "label": "type mafiles\\surfac21.ma", "command": "type mafiles\\surfac21.ma", "cr": true },
+        { "label": "type mafiles\\yo14.ma", "command": "type mafiles\\yo14.ma", "cr": true },
+        { "label": "type mafiles\\...", "command": "type mafiles\\", "cr": false }
+      ]
+    }
+  ]
+}

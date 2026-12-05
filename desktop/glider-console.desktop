@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Glider Console
+Comment=Serial console for Slocum glider lab/field operations
+Exec=/home/glider/DIVEOPS/run.sh
+Icon=/home/glider/DIVEOPS/icons/glider-console.png
+Terminal=false
+Categories=Utility;
+StartupNotify=true

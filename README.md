@@ -26,6 +26,17 @@ serial ports without sudo:
 sudo usermod -aG dialout $USER   # then log out/in
 ```
 
+### Desktop launcher (Ubuntu/GNOME)
+
+To get a one-click icon you can pin to the dock:
+
+```bash
+./desktop/install.sh
+```
+
+Then open Activities, search "Glider Console", right-click its icon and
+choose **Add to Favorites** to pin it to the sidebar.
+
 ## Using it
 
 1. Pick the serial port the Freewave radio shows up as (`Refresh` if it's

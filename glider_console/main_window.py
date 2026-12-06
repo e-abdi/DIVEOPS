@@ -211,10 +211,17 @@ class MainWindow(QMainWindow):
 
     def _send_from_input(self) -> None:
         text = self.command_input.text()
-        if not text:
-            return
         self.command_input.clear()
-        self._send_command(text)
+        if text:
+            self._send_command(text)
+        else:
+            # A bare Enter still sends a carriage return (e.g. to get a
+            # fresh GliderShell> prompt) -- just not worth remembering.
+            if not self._link.is_open:
+                QMessageBox.warning(self, "Not connected", "Connect to the glider first.")
+                return
+            self._link.send("\r")
+            self._append_terminal("\n", is_sent=True)
 
     def _remember(self, command: str) -> None:
         self._history.append(command)

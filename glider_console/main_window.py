@@ -28,9 +28,12 @@ BAUD_RATES = ["115200", "57600", "38400", "19200", "9600"]
 LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
 MAX_HISTORY = 200
 
-# "Take Control": send Ctrl-C, wait for the glider to confirm it heard it,
-# then send "callback 30". Resend Ctrl-C periodically in case the first one
-# is mistimed, up to an overall timeout.
+# "Take Control": wait for the glider's boot prompt that says it's listening
+# for a Control-C, only then send one (resending periodically in case the
+# first is mistimed), wait for its "heard it" confirmation, then send
+# "callback 30".
+TAKE_CONTROL_PROMPT_TEXT = "to type a control-C to terminate the sequence"
+TAKE_CONTROL_PROMPT_TIMEOUT_MS = 90000
 TAKE_CONTROL_CONFIRM_TEXT = "Heard a Control-C"
 TAKE_CONTROL_FOLLOWUP_COMMAND = "callback 30"
 TAKE_CONTROL_RESEND_MS = 3000
@@ -55,8 +58,13 @@ class MainWindow(QMainWindow):
         self._history_index = 0
 
         self._take_control_active = False
+        self._take_control_phase = None  # None | "wait_prompt" | "wait_confirm"
         self._take_control_buffer = ""
         self._take_control_attempts = 0
+        self._take_control_prompt_timer = QTimer(self)
+        self._take_control_prompt_timer.setSingleShot(True)
+        self._take_control_prompt_timer.setInterval(TAKE_CONTROL_PROMPT_TIMEOUT_MS)
+        self._take_control_prompt_timer.timeout.connect(self._take_control_prompt_timeout)
         self._take_control_resend_timer = QTimer(self)
         self._take_control_resend_timer.setInterval(TAKE_CONTROL_RESEND_MS)
         self._take_control_resend_timer.timeout.connect(self._take_control_resend)
@@ -125,8 +133,9 @@ class MainWindow(QMainWindow):
 
         self.take_control_button = QPushButton("Take Control")
         self.take_control_button.setToolTip(
-            "For right after power-up or surfacing: sends Ctrl-C (retrying every "
-            f"{TAKE_CONTROL_RESEND_MS // 1000}s), waits for the glider to print "
+            "For right after power-up or surfacing: waits for the glider's boot "
+            f"prompt ('...{TAKE_CONTROL_PROMPT_TEXT}'), only then sends Ctrl-C "
+            f"(retrying every {TAKE_CONTROL_RESEND_MS // 1000}s), waits for it to print "
             f"'{TAKE_CONTROL_CONFIRM_TEXT}', then automatically sends "
             f"'{TAKE_CONTROL_FOLLOWUP_COMMAND}'."
         )
@@ -239,7 +248,7 @@ class MainWindow(QMainWindow):
         self._link.send(raw_text)
         self._append_terminal(f"[sent {label}]\n", is_sent=True)
 
-    # ---- take control (Ctrl-C, wait, then callback 30) ----------------------
+    # ---- take control (wait for boot prompt, Ctrl-C, wait, callback 30) ----
 
     def _start_take_control(self) -> None:
         if not self._link.is_open:
@@ -248,13 +257,24 @@ class MainWindow(QMainWindow):
         if self._take_control_active:
             return
         self._take_control_active = True
+        self._take_control_phase = "wait_prompt"
+        self._take_control_buffer = ""
+        self.take_control_button.setEnabled(False)
+        self.take_control_button.setText("Take Control (watching for boot prompt…)")
+        self._append_terminal(
+            "[Take Control: watching for the glider's boot prompt before sending Ctrl-C...]\n",
+            is_system=True,
+        )
+        self._take_control_prompt_timer.start()
+
+    def _take_control_begin_sending(self) -> None:
+        self._take_control_prompt_timer.stop()
+        self._take_control_phase = "wait_confirm"
         self._take_control_buffer = ""
         self._take_control_attempts = 0
-        self.take_control_button.setEnabled(False)
-        self.take_control_button.setText("Take Control (waiting…)")
+        self.take_control_button.setText("Take Control (sending Ctrl-C…)")
         self._append_terminal(
-            "[Take Control: sending Ctrl-C, waiting for the glider to confirm...]\n",
-            is_system=True,
+            "[Take Control: boot prompt seen, sending Ctrl-C...]\n", is_system=True
         )
         self._take_control_send_break()
         self._take_control_resend_timer.start()
@@ -270,22 +290,37 @@ class MainWindow(QMainWindow):
             return
         self._take_control_send_break()
 
+    def _take_control_prompt_timeout(self) -> None:
+        self._take_control_active = False
+        self._take_control_phase = None
+        self.take_control_button.setEnabled(True)
+        self.take_control_button.setText("Take Control")
+        QMessageBox.warning(
+            self,
+            "Take Control",
+            f"Did not see the glider's boot prompt ('...{TAKE_CONTROL_PROMPT_TEXT}') "
+            f"within {TAKE_CONTROL_PROMPT_TIMEOUT_MS // 1000}s. It may already be past "
+            "that point, already running a mission, or not rebooting at all — check "
+            "the terminal and try again if needed.",
+        )
+
     def _take_control_timeout(self) -> None:
         self._take_control_resend_timer.stop()
         self._take_control_active = False
+        self._take_control_phase = None
         self.take_control_button.setEnabled(True)
         self.take_control_button.setText("Take Control")
         QMessageBox.warning(
             self,
             "Take Control",
             f"Did not see '{TAKE_CONTROL_CONFIRM_TEXT}' from the glider within "
-            f"{TAKE_CONTROL_TIMEOUT_MS // 1000}s. It may already be at a shell prompt, "
-            "mid-dive, or the window to interrupt the boot sequence may have passed "
-            "— check the terminal and try again if needed.",
+            f"{TAKE_CONTROL_TIMEOUT_MS // 1000}s of sending Ctrl-C — check the "
+            "terminal and try again if needed.",
         )
 
     def _take_control_succeed(self) -> None:
         self._take_control_active = False
+        self._take_control_phase = None
         self._take_control_resend_timer.stop()
         self._take_control_timeout_timer.stop()
         self.take_control_button.setEnabled(True)
@@ -296,6 +331,8 @@ class MainWindow(QMainWindow):
 
     def _cancel_take_control(self) -> None:
         self._take_control_active = False
+        self._take_control_phase = None
+        self._take_control_prompt_timer.stop()
         self._take_control_resend_timer.stop()
         self._take_control_timeout_timer.stop()
         self.take_control_button.setEnabled(True)
@@ -352,8 +389,12 @@ class MainWindow(QMainWindow):
         self._append_terminal(text)
         if self._take_control_active:
             self._take_control_buffer = (self._take_control_buffer + text)[-4000:]
-            if TAKE_CONTROL_CONFIRM_TEXT in self._take_control_buffer:
-                self._take_control_succeed()
+            if self._take_control_phase == "wait_prompt":
+                if TAKE_CONTROL_PROMPT_TEXT in self._take_control_buffer:
+                    self._take_control_begin_sending()
+            elif self._take_control_phase == "wait_confirm":
+                if TAKE_CONTROL_CONFIRM_TEXT in self._take_control_buffer:
+                    self._take_control_succeed()
 
     def _append_terminal(self, text: str, is_sent: bool = False, is_system: bool = False) -> None:
         cursor = self.terminal.textCursor()

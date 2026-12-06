@@ -50,12 +50,20 @@ choose **Add to Favorites** to pin it to the sidebar.
    **not** do this — your OS treats that as Copy, same as in any text
    field — so this is a dedicated button rather than a keystroke.
 3. The blue **Take Control** button automates the handshake used right
-   after power-up or surfacing: it sends Ctrl-C (resending every 3s in
-   case the first one is mistimed), watches the incoming stream for the
-   glider's `Heard a Control-C` confirmation, and then automatically sends
-   `callback 30`. If it doesn't hear that confirmation within 20s (e.g.
-   the glider was already idle at a shell prompt, not mid-boot), it gives
-   up and tells you rather than guessing.
+   after power-up or surfacing. Click it any time (even before the glider
+   finishes booting) and it:
+   1. Watches the incoming stream for the glider's own prompt (`...to type
+      a control-C to terminate the sequence`) — it does **not** send
+      anything until it sees that line, so it's safe to press early and
+      just leave it watching.
+   2. Only then sends Ctrl-C, resending every 3s in case the first one is
+      mistimed, until it sees the glider's `Heard a Control-C`
+      confirmation.
+   3. Automatically sends `callback 30`.
+
+   If it doesn't see the boot prompt within 90s, or doesn't hear the
+   Control-C confirmation within 20s of sending it, it gives up and tells
+   you rather than guessing.
 4. Command buttons are grouped into tabs on the right (Status, Ballasting,
    Reporting, etc.) mirroring the old ZOC macro groups.
    - A plain button sends its command immediately.

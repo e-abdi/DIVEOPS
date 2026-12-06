@@ -63,6 +63,7 @@ class MainWindow(QMainWindow):
         self.button_panel = ButtonPanel()
         self.button_panel.send_command.connect(self._send_command)
         self.button_panel.fill_command.connect(self._fill_command)
+        self.button_panel.send_raw.connect(self._send_raw)
         splitter.addWidget(self.button_panel)
         splitter.setStretchFactor(0, 3)
         splitter.setStretchFactor(1, 2)
@@ -89,6 +90,18 @@ class MainWindow(QMainWindow):
         self.connect_button = QPushButton("Connect")
         self.connect_button.clicked.connect(self._toggle_connection)
         bar.addWidget(self.connect_button)
+
+        self.break_button = QPushButton("Ctrl-C (Break)")
+        self.break_button.setToolTip(
+            "Sends a raw Ctrl-C (0x03) immediately — interrupts the glider's "
+            "boot-up loop / breaks into the Pico boot shell. Typing Ctrl+C in the "
+            "command box below does NOT do this (your OS treats that as Copy)."
+        )
+        self.break_button.setStyleSheet(
+            "QPushButton { background-color: #b00000; color: white; font-weight: bold; }"
+        )
+        self.break_button.clicked.connect(lambda: self._send_raw("\x03", "Ctrl-C"))
+        bar.addWidget(self.break_button)
 
         self.status_label = QLabel("Disconnected")
         self.status_label.setStyleSheet("color: #b00000; font-weight: bold;")
@@ -182,6 +195,14 @@ class MainWindow(QMainWindow):
         self._link.send(command + "\r")
         self._append_terminal(command + "\n", is_sent=True)
         self._remember(command)
+
+    def _send_raw(self, raw_text: str, label: str) -> None:
+        """Send exact bytes with no carriage return added (e.g. Ctrl-C)."""
+        if not self._link.is_open:
+            QMessageBox.warning(self, "Not connected", "Connect to the glider first.")
+            return
+        self._link.send(raw_text)
+        self._append_terminal(f"[sent {label}]\n", is_sent=True)
 
     def _fill_command(self, command: str) -> None:
         self.command_input.setText(command)

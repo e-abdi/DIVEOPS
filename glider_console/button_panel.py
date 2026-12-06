@@ -16,10 +16,12 @@ COLUMNS = 3
 
 
 class ButtonPanel(QTabWidget):
-    """Emits send_command (auto-send) or fill_command (needs editing/Enter)."""
+    """Emits send_command (auto-send), fill_command (needs editing/Enter),
+    or send_raw (exact bytes, no carriage return, e.g. Ctrl-C)."""
 
     send_command = Signal(str)
     fill_command = Signal(str)
+    send_raw = Signal(str, str)  # (bytes-as-text, label)
 
     def __init__(self) -> None:
         super().__init__()
@@ -49,14 +51,19 @@ class ButtonPanel(QTabWidget):
 
     def _build_button(self, spec: ButtonSpec) -> QPushButton:
         button = QPushButton(spec.label)
-        button.setToolTip(spec.command if spec.cr else f"{spec.command} (fills input, not sent)")
+        if spec.raw:
+            button.setToolTip(f"Sends {spec.command!r} immediately, exactly as-is (no Enter added).")
+        else:
+            button.setToolTip(spec.command if spec.cr else f"{spec.command} (fills input, not sent)")
         if spec.confirm:
             button.setStyleSheet("QPushButton { color: #b00000; font-weight: bold; }")
         button.clicked.connect(lambda: self._on_clicked(spec))
         return button
 
     def _on_clicked(self, spec: ButtonSpec) -> None:
-        if spec.cr:
+        if spec.raw:
+            self.send_raw.emit(spec.command, spec.label)
+        elif spec.cr:
             self.send_command.emit(spec.command)
         else:
             self.fill_command.emit(spec.command)

@@ -40,8 +40,16 @@ choose **Add to Favorites** to pin it to the sidebar.
 ## Using it
 
 1. Pick the serial port the Freewave radio shows up as (`Refresh` if it's
-   not listed yet) and click **Connect**. Baud defaults to 115200.
-2. Command buttons are grouped into tabs on the right (Status, Ballasting,
+   not listed yet) and click **Connect**. Baud defaults to 115200. A
+   USB-to-serial adapter, if one is plugged in, is auto-detected and
+   pre-selected.
+2. The red **Ctrl-C (Break)** button next to Connect sends a raw Ctrl-C
+   (0x03) the instant you click it — this is what breaks a booting glider
+   into the Pico boot shell before GliderDOS auto-starts, a narrow timing
+   window right after power-up. Typing Ctrl+C into the command box does
+   **not** do this — your OS treats that as Copy, same as in any text
+   field — so this is a dedicated button rather than a keystroke.
+3. Command buttons are grouped into tabs on the right (Status, Ballasting,
    Reporting, etc.) mirroring the old ZOC macro groups.
    - A plain button sends its command immediately.
    - A button whose tooltip ends in "(fills input, not sent)" only fills
@@ -68,6 +76,10 @@ group is `{"name": ..., "buttons": [...]}`; each button is:
 - `cr: false` just fills the input box, for commands you want to
   review/complete before sending.
 - `confirm: true` (optional) adds a yes/no prompt before sending.
+- `raw: true` (optional) sends `command` exactly as-is, with no carriage
+  return added — for control characters rather than text, e.g.
+  `{ "label": "Ctrl-C", "command": "\u0003", "raw": true }`. `cr` is
+  ignored when `raw` is set.
 
 Reorder buttons/groups freely, or use the **Reload Buttons** toolbar button
 to pick up config changes without restarting the app.

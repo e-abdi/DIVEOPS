@@ -14,6 +14,7 @@ class ButtonSpec:
     command: str
     cr: bool
     confirm: bool = False
+    raw: bool = False
 
 
 @dataclass
@@ -51,6 +52,7 @@ def load_buttons(path: Path = DEFAULT_CONFIG_PATH) -> list[GroupSpec]:
                         command=button_raw["command"],
                         cr=bool(button_raw.get("cr", True)),
                         confirm=bool(button_raw.get("confirm", False)),
+                        raw=bool(button_raw.get("raw", False)),
                     )
                 )
             except KeyError as exc:

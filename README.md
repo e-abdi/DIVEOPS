@@ -49,7 +49,14 @@ choose **Add to Favorites** to pin it to the sidebar.
    window right after power-up. Typing Ctrl+C into the command box does
    **not** do this — your OS treats that as Copy, same as in any text
    field — so this is a dedicated button rather than a keystroke.
-3. Command buttons are grouped into tabs on the right (Status, Ballasting,
+3. The blue **Take Control** button automates the handshake used right
+   after power-up or surfacing: it sends Ctrl-C (resending every 3s in
+   case the first one is mistimed), watches the incoming stream for the
+   glider's `Heard a Control-C` confirmation, and then automatically sends
+   `callback 30`. If it doesn't hear that confirmation within 20s (e.g.
+   the glider was already idle at a shell prompt, not mid-boot), it gives
+   up and tells you rather than guessing.
+4. Command buttons are grouped into tabs on the right (Status, Ballasting,
    Reporting, etc.) mirroring the old ZOC macro groups.
    - A plain button sends its command immediately.
    - A button whose tooltip ends in "(fills input, not sent)" only fills

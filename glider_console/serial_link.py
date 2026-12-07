@@ -7,6 +7,8 @@ bare carriage return (no line feed).
 """
 from __future__ import annotations
 
+import re
+
 import serial
 import serial.tools.list_ports
 from PySide6.QtCore import QObject, QThread, Signal
@@ -20,10 +22,21 @@ def _is_usb(port: serial.tools.list_ports_common.ListPortInfo) -> bool:
     return "ttyUSB" in device or "ttyACM" in device or "USB" in description
 
 
+def _device_sort_key(device: str) -> tuple[str, int]:
+    """Natural-sort key so ttyUSB0 < ttyUSB2 < ttyUSB10, instead of comparing
+    device names as plain strings (which would put ttyUSB10 before ttyUSB2,
+    and gives no guarantee ttyUSB0 sorts before ttyUSB3)."""
+    match = re.search(r"(\d+)$", device)
+    if match:
+        return (device[: match.start()], int(match.group(1)))
+    return (device, -1)
+
+
 def list_ports() -> list[str]:
-    """Serial ports, USB-to-serial adapters (the Freewave dongle) first."""
+    """Serial ports, USB-to-serial adapters (the Freewave dongle) first,
+    lowest-numbered device first among those."""
     ports = list(serial.tools.list_ports.comports())
-    ports.sort(key=lambda p: not _is_usb(p))
+    ports.sort(key=lambda p: (not _is_usb(p), _device_sort_key(p.device or "")))
     return [p.device for p in ports]
 
 

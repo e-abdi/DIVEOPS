@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFont, QTextCursor
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QHBoxLayout,
@@ -39,6 +40,17 @@ TAKE_CONTROL_FOLLOWUP_COMMAND = "callback 30"
 TAKE_CONTROL_RESEND_MS = 3000
 TAKE_CONTROL_MAX_ATTEMPTS = 6
 TAKE_CONTROL_TIMEOUT_MS = 20000
+
+# Keys that should keep their normal meaning on whatever widget has focus
+# (moving focus, closing a dialog) instead of being redirected into the
+# command line as type-ahead. Return/Enter is deliberately NOT here: pressing
+# it anywhere should send whatever's on the command line (even if empty) to
+# the glider, not re-trigger whichever button last had focus.
+TYPE_AHEAD_IGNORE_KEYS = {
+    Qt.Key_Tab,
+    Qt.Key_Backtab,
+    Qt.Key_Escape,
+}
 
 
 class MainWindow(QMainWindow):
@@ -76,6 +88,10 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._refresh_ports()
         self._load_buttons()
+
+        # Type anywhere in the window and it lands in the command line,
+        # regardless of which button or control last took focus.
+        QApplication.instance().installEventFilter(self)
 
     # ---- UI construction -------------------------------------------------
 
@@ -177,7 +193,6 @@ class MainWindow(QMainWindow):
         self.command_input.setFont(QFont("DejaVu Sans Mono", 10))
         self.command_input.setPlaceholderText("Type a command and press Enter...")
         self.command_input.returnPressed.connect(self._send_from_input)
-        self.command_input.installEventFilter(self)
         input_row.addWidget(self.command_input)
 
         send_button = QPushButton("Send")
@@ -364,14 +379,56 @@ class MainWindow(QMainWindow):
         self._history_index = len(self._history)
 
     def eventFilter(self, obj, event):  # noqa: N802 (Qt override)
-        if obj is self.command_input and event.type() == event.Type.KeyPress:
-            if event.key() == Qt.Key_Up:
-                self._history_step(-1)
-                return True
-            if event.key() == Qt.Key_Down:
-                self._history_step(1)
+        if event.type() == event.Type.KeyPress:
+            # Don't hijack keys meant for a modal dialog (e.g. Enter/Escape
+            # on a QMessageBox's OK button) -- only redirect within the
+            # main window itself.
+            if QApplication.activeModalWidget() is not None:
+                return super().eventFilter(obj, event)
+            if obj is self.command_input:
+                if event.key() == Qt.Key_Up:
+                    self._history_step(-1)
+                    return True
+                if event.key() == Qt.Key_Down:
+                    self._history_step(1)
+                    return True
+            elif self._is_type_ahead_key(event):
+                self._redirect_keystroke(event)
                 return True
         return super().eventFilter(obj, event)
+
+    def _redirect_keystroke(self, event) -> None:
+        """Apply a keypress that landed on some other widget (a button, a
+        checkbox, the terminal view, ...) to the command line instead, and
+        move focus there. Applied directly rather than re-sent through Qt,
+        since re-sending would just route back through this same
+        application-wide filter (and an unaccepted key event bubbles back up
+        the widget tree on top of that)."""
+        self.command_input.setFocus()
+        key = event.key()
+        if key == Qt.Key_Backspace:
+            self.command_input.backspace()
+        elif key == Qt.Key_Delete:
+            self.command_input.del_()
+        elif key in (Qt.Key_Return, Qt.Key_Enter):
+            self._send_from_input()
+        else:
+            text = event.text()
+            if text:
+                self.command_input.insert(text)
+
+    def _is_type_ahead_key(self, event) -> bool:
+        """Whether a keypress on some other widget should be redirected
+        into the command line instead of being handled where it landed."""
+        if event.modifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier):
+            return False
+        key = event.key()
+        if key in (Qt.Key_Backspace, Qt.Key_Delete, Qt.Key_Return, Qt.Key_Enter):
+            return True
+        if key in TYPE_AHEAD_IGNORE_KEYS:
+            return False
+        text = event.text()
+        return bool(text) and text.isprintable()
 
     def _history_step(self, direction: int) -> None:
         if not self._history:

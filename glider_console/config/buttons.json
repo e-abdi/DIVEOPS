@@ -65,7 +65,12 @@
         { "label": "+ heading/pitch/roll", "command": "report ++ m_heading m_pitch m_roll", "cr": true },
         { "label": "+ depth/pressure", "command": "report ++ m_depth m_pressure", "cr": true },
         { "label": "+ altimeter_voltage", "command": "report ++ m_altimeter_voltage", "cr": true },
-        { "label": "+ BMS currents", "command": "report ++ m_bms_pitch_current m_bms_aft_current", "cr": true }
+        { "label": "+ BMS currents", "command": "report ++ m_bms_pitch_current m_bms_aft_current", "cr": true },
+        { "label": "+ leakdetect_voltage", "command": "report ++ m_leakdetect_voltage", "cr": true },
+        { "label": "+ leakdetect_voltage_forward", "command": "report ++ m_leakdetect_voltage_forward", "cr": true },
+        { "label": "+ leakdetect_voltage_science", "command": "report ++ m_leakdetect_voltage_science", "cr": true },
+        { "label": "+ leakdetect_voltage_digifin", "command": "report ++ m_leakdetect_voltage_digifin", "cr": true },
+        { "label": "+ leakdetect (all)", "command": "report ++ m_leakdetect_voltage m_leakdetect_voltage_forward m_leakdetect_voltage_science m_leakdetect_voltage_digifin", "cr": true }
       ]
     },
     {

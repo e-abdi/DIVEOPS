@@ -56,6 +56,13 @@ class SerialLink(QObject):
     def is_open(self) -> bool:
         return self._serial is not None and self._serial.is_open
 
+    @property
+    def port_path(self) -> str | None:
+        """The OS device path of the currently open port (e.g. /dev/ttyUSB0),
+        for handing off to an external process such as sz/rz during a
+        Zmodem transfer. None if not connected."""
+        return self._serial.port if self._serial is not None else None
+
     def open(self, port: str, baud: int) -> None:
         if self.is_open:
             self.close()
@@ -76,6 +83,10 @@ class SerialLink(QObject):
             self.error.emit(str(exc))
             return
 
+        self._start_reader()
+        self.connected.emit(port)
+
+    def _start_reader(self) -> None:
         self._thread = QThread()
         self._reader = _ReaderWorker(self._serial)
         self._reader.moveToThread(self._thread)
@@ -83,7 +94,25 @@ class SerialLink(QObject):
         self._reader.error.connect(self._on_reader_error)
         self._thread.started.connect(self._reader.run)
         self._thread.start()
-        self.connected.emit(port)
+
+    def pause_reading(self) -> None:
+        """Stop our own background read loop without closing the port, so
+        an external process (sz/rz, for a Zmodem transfer) can read and
+        write the device itself without racing us for bytes."""
+        if self._reader is not None:
+            self._reader.stop()
+        if self._thread is not None:
+            self._thread.quit()
+            self._thread.wait(1000)
+        self._thread = None
+        self._reader = None
+
+    def resume_reading(self) -> None:
+        """Restart our background read loop after pause_reading(), e.g.
+        once a Zmodem transfer has finished."""
+        if not self.is_open or self._reader is not None:
+            return
+        self._start_reader()
 
     def close(self) -> None:
         if self._reader is not None:

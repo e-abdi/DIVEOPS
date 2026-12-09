@@ -11,10 +11,14 @@ DEFAULT_CONFIG_PATH = Path(__file__).parent / "config" / "buttons.json"
 @dataclass
 class ButtonSpec:
     label: str
-    command: str
-    cr: bool
+    command: str = ""
+    cr: bool = True
     confirm: bool = False
     raw: bool = False
+    section: str | None = None
+    # Set instead of 'command' for a button that triggers app-level behavior
+    # (e.g. a Zmodem transfer) rather than sending text over the serial link.
+    action: str | None = None
 
 
 @dataclass
@@ -46,13 +50,22 @@ def load_buttons(path: Path = DEFAULT_CONFIG_PATH) -> list[GroupSpec]:
         buttons: list[ButtonSpec] = []
         for button_index, button_raw in enumerate(group_raw["buttons"]):
             try:
+                label = button_raw["label"]
+                action = button_raw.get("action")
+                if action is None and "command" not in button_raw:
+                    raise ConfigError(
+                        f"Group '{group_raw['name']}' button #{button_index} needs "
+                        "'command' or 'action'."
+                    )
                 buttons.append(
                     ButtonSpec(
-                        label=button_raw["label"],
-                        command=button_raw["command"],
+                        label=label,
+                        command=button_raw.get("command", ""),
                         cr=bool(button_raw.get("cr", True)),
                         confirm=bool(button_raw.get("confirm", False)),
                         raw=bool(button_raw.get("raw", False)),
+                        section=button_raw.get("section"),
+                        action=action,
                     )
                 )
             except KeyError as exc:

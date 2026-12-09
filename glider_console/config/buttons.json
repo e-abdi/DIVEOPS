@@ -2,16 +2,14 @@
   "_comment": "Command button layout for Glider Console. Edit freely: reorder buttons, move them between groups, add new groups. 'cr': true sends the command immediately (with a carriage return, as GliderDOS expects). 'cr': false only fills the command box so you can finish/check it before pressing Enter. 'confirm': true pops a yes/no dialog before sending (use for anything destructive or hard to undo). 'enabled': false on a group hides its tab without deleting it.",
   "groups": [
     {
-      "name": "Status",
+      "name": "Most Used",
       "buttons": [
-        { "label": "where", "command": "where", "cr": true },
-        { "label": "use", "command": "use", "cr": true },
-        { "label": "ver", "command": "ver", "cr": true },
-        { "label": "date", "command": "Date", "cr": true },
-        { "label": "dir config", "command": "dir config", "cr": true },
-        { "label": "dir app", "command": "dir app", "cr": true },
-        { "label": "get veh temp", "command": "get m_veh_temp", "cr": true },
-        { "label": "test devices", "command": "test devices", "cr": true }
+        { "label": "callback 30", "command": "callback 30", "cr": true },
+        { "label": "put air_pump 0", "command": "put c_air_pump 0", "cr": true },
+        { "label": "+ vacuum", "command": "report ++ m_vacuum", "cr": true },
+        { "label": "lab_mode on", "command": "lab_mode on", "cr": true },
+        { "label": "lab_mode off", "command": "lab_mode off", "cr": true, "confirm": true },
+        { "label": "report clearall", "command": "report clearall", "cr": true }
       ]
     },
     {
@@ -110,7 +108,7 @@
       ]
     },
     {
-      "name": "Science & Sensors",
+      "name": "Science",
       "buttons": [
         { "label": "consci", "command": "consci", "cr": true },
         { "label": "loadmission sci_on.mi", "command": "loadmission sci_on.mi", "cr": true },
@@ -124,7 +122,15 @@
         { "label": "CTD (SBMB2) talk ...", "command": "u4stalk 0 9600 c 0", "cr": false },
         { "label": "CTD (STM32) talk ...", "command": "uart j0 9600 c 0", "cr": false },
         { "label": "AADI (STM32) talk ...", "command": "uart j1 9600 c 2", "cr": false },
-        { "label": "AADI (SBMB2) talk ...", "command": "u4stalk 1 9600 x 2", "cr": false }
+        { "label": "AADI (SBMB2) talk ...", "command": "u4stalk 1 9600 x 2", "cr": false },
+        { "label": "Open eDNA UART ...", "command": "uart j4 115200 c 0", "cr": false, "section": "eDNA" },
+        { "label": "Enable Passthrough ($MIRROR)", "command": "$MIRROR", "cr": true, "section": "eDNA" },
+        { "label": "Disable Passthrough ($QUIT)", "command": "$QUIT", "cr": true, "section": "eDNA" },
+        { "label": "CSTAT (status)", "command": "CSTAT", "cr": true, "section": "eDNA" },
+        { "label": "get sci_generic_f (ACK seen)", "command": "get sci_generic_f nodim", "cr": true, "section": "eDNA" },
+        { "label": "get sci_generic_g (RUN FIN seen)", "command": "get sci_generic_g nodim", "cr": true, "section": "eDNA" },
+        { "label": "debug BSD (eDNA)", "command": "put u_extctl_debug 4", "cr": true, "section": "eDNA" },
+        { "label": "max consci time 360000", "command": "put U_SCI_CMD_MAX_CONSCI_TIME 360000", "cr": true, "section": "eDNA" }
       ]
     },
     {
@@ -173,7 +179,17 @@
         { "label": "run uib01amr.mi", "command": "run uib01amr.mi", "cr": false },
         { "label": "type mafiles\\surfac21.ma", "command": "type mafiles\\surfac21.ma", "cr": true },
         { "label": "type mafiles\\yo14.ma", "command": "type mafiles\\yo14.ma", "cr": true },
-        { "label": "type mafiles\\...", "command": "type mafiles\\", "cr": false }
+        { "label": "type mafiles\\...", "command": "type mafiles\\", "cr": false },
+        {
+          "label": "Send file(s) to glider (after 'zr')...",
+          "action": "zmodem_send",
+          "section": "Zmodem (local sz/rz)"
+        },
+        {
+          "label": "Receive file from glider (after 'zs')...",
+          "action": "zmodem_receive",
+          "section": "Zmodem (local sz/rz)"
+        }
       ]
     }
   ]

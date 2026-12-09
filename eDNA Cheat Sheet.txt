@@ -1,0 +1,61 @@
+
+Open eDNA UART (from science)
+------------------
+uart j4 115200 c 0
+
+Enable Passthrough
+------------------
+$MIRROR
+
+Respond:
+PASSTHROUGH_ACTIVE
+
+!!!!!!IMPORTANT: REMEMBER TO DISABLE PASSTHROUGH WHEN DONE!!!!
+
+Disable Passthrough
+--------------------
+$QUIT
+
+Respond:
+Back to idle
+
+eDNA commands
+**************************************
+
+See status of eDNA
+--------------------------------------------
+CSTAT
+
+CSTAT RESPOND:
+CSTAT,<sampler_state>,<filter_1>,<filter_2>,<filter_3>,<filter_4>,<filter_5>,<filter_6>,<filter_7>,<filter_8>,<filter_9>,<inlet_life_uL>,<hcl_vol_uL>,<rnalater_vol_uL>,<milliq_vol_uL>,<waste_vol_uL><CR><LF>
+
+<sampler_state_unknown> ::= 0
+<change_cassette> ::= 1
+<cleanse_entire_system> ::= 2
+<add_filters> ::= 3
+<ready_to_sample> ::= 4
+<ready_to_preserve> ::= 5
+<cleanse_shared_channels> ::= 6
+<prime_system> ::= 7
+
+<value-filter> ::= <state> "/" <volume> "/" <num_errors>
+WHERE
+<filter_state_unknown> ::= 0
+<clean> ::= 1
+<sampling_started> ::= 2
+<sampling_complete> ::= 3
+<preservation_started> ::= 4
+<preservation_complete_or_volume_sampled> ::= 5
+------------------------------------------------------------
+
+Sample Logs
+-------------------
+get sci_generic_f nodim # Command Acknowledge, will be 1 if ACK seen			
+get sci_generic_g nodim # RUN FIN seen, will be 1 if seen
+
+
+
+put u_extctl_debug 4
+
+
+put U_SCI_CMD_MAX_CONSCI_TIME 360000

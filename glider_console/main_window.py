@@ -9,12 +9,14 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
+    QProgressDialog,
     QPushButton,
     QSplitter,
     QVBoxLayout,
@@ -24,6 +26,7 @@ from PySide6.QtWidgets import (
 from . import config_loader
 from .button_panel import ButtonPanel
 from .serial_link import SerialLink, list_ports
+from .zmodem_transfer import ZmodemTransfer
 
 BAUD_RATES = ["115200", "57600", "38400", "19200", "9600"]
 LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
@@ -31,8 +34,8 @@ MAX_HISTORY = 200
 
 # "Take Control": wait for the glider's boot prompt that says it's listening
 # for a Control-C, only then send one (resending periodically in case the
-# first is mistimed), wait for its "heard it" confirmation, then send
-# "callback 30".
+# first is mistimed), wait for its "heard it" confirmation, send a carriage
+# return and let things settle onto a fresh prompt, then send "callback 30".
 TAKE_CONTROL_PROMPT_TEXT = "to type a control-C to terminate the sequence"
 TAKE_CONTROL_PROMPT_TIMEOUT_MS = 90000
 TAKE_CONTROL_CONFIRM_TEXT = "Heard a Control-C"
@@ -40,6 +43,12 @@ TAKE_CONTROL_FOLLOWUP_COMMAND = "callback 30"
 TAKE_CONTROL_RESEND_MS = 3000
 TAKE_CONTROL_MAX_ATTEMPTS = 6
 TAKE_CONTROL_TIMEOUT_MS = 20000
+# After the "heard it" confirmation, the glider is still printing boot-time
+# chatter (BOOT WARNING lines, proglet startup, ...) and isn't actually at an
+# idle GliderDos prompt yet. Send a bare carriage return first to force a
+# fresh prompt, then wait a bit before sending the real command -- sending it
+# right away risks it landing mid-boot-chatter and being lost or garbled.
+TAKE_CONTROL_SETTLE_MS = 2000
 
 # Keys that should keep their normal meaning on whatever widget has focus
 # (moving focus, closing a dialog) instead of being redirected into the
@@ -69,6 +78,9 @@ class MainWindow(QMainWindow):
         self._history: list[str] = []
         self._history_index = 0
 
+        self._zmodem: ZmodemTransfer | None = None
+        self._zmodem_progress: QProgressDialog | None = None
+
         self._take_control_active = False
         self._take_control_phase = None  # None | "wait_prompt" | "wait_confirm"
         self._take_control_buffer = ""
@@ -84,6 +96,10 @@ class MainWindow(QMainWindow):
         self._take_control_timeout_timer.setSingleShot(True)
         self._take_control_timeout_timer.setInterval(TAKE_CONTROL_TIMEOUT_MS)
         self._take_control_timeout_timer.timeout.connect(self._take_control_timeout)
+        self._take_control_settle_timer = QTimer(self)
+        self._take_control_settle_timer.setSingleShot(True)
+        self._take_control_settle_timer.setInterval(TAKE_CONTROL_SETTLE_MS)
+        self._take_control_settle_timer.timeout.connect(self._take_control_send_followup)
 
         self._build_ui()
         self._refresh_ports()
@@ -108,6 +124,7 @@ class MainWindow(QMainWindow):
         self.button_panel.send_command.connect(self._send_command)
         self.button_panel.fill_command.connect(self._fill_command)
         self.button_panel.send_raw.connect(self._send_raw)
+        self.button_panel.run_action.connect(self._on_run_action)
         splitter.addWidget(self.button_panel)
         splitter.setStretchFactor(0, 3)
         splitter.setStretchFactor(1, 2)
@@ -152,8 +169,9 @@ class MainWindow(QMainWindow):
             "For right after power-up or surfacing: waits for the glider's boot "
             f"prompt ('...{TAKE_CONTROL_PROMPT_TEXT}'), only then sends Ctrl-C "
             f"(retrying every {TAKE_CONTROL_RESEND_MS // 1000}s), waits for it to print "
-            f"'{TAKE_CONTROL_CONFIRM_TEXT}', then automatically sends "
-            f"'{TAKE_CONTROL_FOLLOWUP_COMMAND}'."
+            f"'{TAKE_CONTROL_CONFIRM_TEXT}', sends a carriage return to settle onto a "
+            f"fresh prompt, then after {TAKE_CONTROL_SETTLE_MS // 1000}s automatically "
+            f"sends '{TAKE_CONTROL_FOLLOWUP_COMMAND}'."
         )
         self.take_control_button.setStyleSheet(
             "QPushButton { background-color: #005a8d; color: white; font-weight: bold; }"
@@ -195,9 +213,9 @@ class MainWindow(QMainWindow):
         self.command_input.returnPressed.connect(self._send_from_input)
         input_row.addWidget(self.command_input)
 
-        send_button = QPushButton("Send")
-        send_button.clicked.connect(self._send_from_input)
-        input_row.addWidget(send_button)
+        self.send_button = QPushButton("Send")
+        self.send_button.clicked.connect(self._send_from_input)
+        input_row.addWidget(self.send_button)
 
         layout.addLayout(input_row)
         return container
@@ -262,6 +280,109 @@ class MainWindow(QMainWindow):
             return
         self._link.send(raw_text)
         self._append_terminal(f"[sent {label}]\n", is_sent=True)
+
+    # ---- Zmodem file transfer (runs sz/rz directly on the serial port) ----
+
+    def _on_run_action(self, action: str) -> None:
+        if action == "zmodem_send":
+            self._start_zmodem_send()
+        elif action == "zmodem_receive":
+            self._start_zmodem_receive()
+        else:
+            QMessageBox.warning(self, "Unknown action", f"No handler for action {action!r}.")
+
+    def _start_zmodem_send(self) -> None:
+        if not self._link.is_open:
+            QMessageBox.warning(self, "Not connected", "Connect to the glider first.")
+            return
+        if self._zmodem is not None:
+            QMessageBox.warning(self, "Transfer in progress", "A Zmodem transfer is already running.")
+            return
+        files, _ = QFileDialog.getOpenFileNames(self, "Select file(s) to send to the glider")
+        if not files:
+            return
+        reply = QMessageBox.question(
+            self,
+            "Send via Zmodem",
+            "Make sure you've already sent 'zr' to the glider so it's waiting "
+            "to receive, then continue to send:\n\n" + "\n".join(files),
+        )
+        if reply != QMessageBox.Yes:
+            return
+        self._run_zmodem(
+            lambda t: t.start_send(self._link.port_path, files),
+            f"Sending {len(files)} file(s)...",
+        )
+
+    def _start_zmodem_receive(self) -> None:
+        if not self._link.is_open:
+            QMessageBox.warning(self, "Not connected", "Connect to the glider first.")
+            return
+        if self._zmodem is not None:
+            QMessageBox.warning(self, "Transfer in progress", "A Zmodem transfer is already running.")
+            return
+        dest_dir = QFileDialog.getExistingDirectory(
+            self, "Choose a folder to save the received file(s) into"
+        )
+        if not dest_dir:
+            return
+        reply = QMessageBox.question(
+            self,
+            "Receive via Zmodem",
+            "Make sure you've already sent 'zs <filename>' to the glider so "
+            f"it's sending, then continue to receive into:\n\n{dest_dir}",
+        )
+        if reply != QMessageBox.Yes:
+            return
+        self._run_zmodem(
+            lambda t: t.start_receive(self._link.port_path, dest_dir),
+            "Waiting to receive...",
+        )
+
+    def _run_zmodem(self, starter, status_text: str) -> None:
+        # Hand the device over to sz/rz: stop our own reads so they don't
+        # race the subprocess for incoming bytes, and block anything else
+        # from writing to the port until it's done.
+        self._link.pause_reading()
+        self._set_transfer_controls_enabled(False)
+
+        self._zmodem = ZmodemTransfer(self)
+        self._zmodem.output.connect(self._on_zmodem_output)
+        self._zmodem.finished.connect(self._on_zmodem_finished)
+
+        self._zmodem_progress = QProgressDialog(status_text, "Cancel", 0, 0, self)
+        self._zmodem_progress.setWindowModality(Qt.WindowModal)
+        self._zmodem_progress.canceled.connect(self._zmodem.cancel)
+
+        self._append_terminal(f"[Zmodem: {status_text}]\n", is_system=True)
+        starter(self._zmodem)
+        self._zmodem_progress.show()
+
+    def _on_zmodem_output(self, line: str) -> None:
+        self._append_terminal(f"[zmodem] {line}\n", is_system=True)
+        if self._zmodem_progress is not None:
+            self._zmodem_progress.setLabelText(line)
+
+    def _on_zmodem_finished(self, success: bool, message: str) -> None:
+        if self._zmodem_progress is not None:
+            self._zmodem_progress.close()
+            self._zmodem_progress = None
+        self._append_terminal(f"[Zmodem: {message}]\n", is_system=True)
+        self._zmodem = None
+        self._set_transfer_controls_enabled(True)
+        self._link.resume_reading()
+        if success:
+            QMessageBox.information(self, "Zmodem transfer", message)
+        else:
+            QMessageBox.warning(self, "Zmodem transfer", message)
+
+    def _set_transfer_controls_enabled(self, enabled: bool) -> None:
+        self.command_input.setEnabled(enabled)
+        self.send_button.setEnabled(enabled)
+        self.button_panel.setEnabled(enabled)
+        self.connect_button.setEnabled(enabled)
+        self.break_button.setEnabled(enabled)
+        self.take_control_button.setEnabled(enabled)
 
     # ---- take control (wait for boot prompt, Ctrl-C, wait, callback 30) ----
 
@@ -334,10 +455,17 @@ class MainWindow(QMainWindow):
         )
 
     def _take_control_succeed(self) -> None:
-        self._take_control_active = False
-        self._take_control_phase = None
+        self._take_control_phase = "settling"
         self._take_control_resend_timer.stop()
         self._take_control_timeout_timer.stop()
+        self.take_control_button.setText("Take Control (waiting for prompt…)")
+        self._link.send("\r")
+        self._append_terminal("[Take Control: Ctrl-C heard, waiting for a fresh prompt...]\n", is_system=True)
+        self._take_control_settle_timer.start()
+
+    def _take_control_send_followup(self) -> None:
+        self._take_control_active = False
+        self._take_control_phase = None
         self.take_control_button.setEnabled(True)
         self.take_control_button.setText("Take Control")
         self._link.send(TAKE_CONTROL_FOLLOWUP_COMMAND + "\r")
@@ -350,6 +478,7 @@ class MainWindow(QMainWindow):
         self._take_control_prompt_timer.stop()
         self._take_control_resend_timer.stop()
         self._take_control_timeout_timer.stop()
+        self._take_control_settle_timer.stop()
         self.take_control_button.setEnabled(True)
         self.take_control_button.setText("Take Control")
 

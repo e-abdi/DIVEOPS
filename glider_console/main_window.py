@@ -135,7 +135,13 @@ class MainWindow(QMainWindow):
 
         bar.addWidget(QLabel("Port:"))
         self.port_combo = QComboBox()
-        self.port_combo.setMinimumWidth(140)
+        self.port_combo.setEditable(True)
+        self.port_combo.setMinimumWidth(220)
+        self.port_combo.setToolTip(
+            "Pick a detected port, or type a path by hand, e.g. /dev/ttyGLIDER "
+            "or ~/glider -- a virtual/socat port usually won't show up in the "
+            "auto-detected list below."
+        )
         bar.addWidget(self.port_combo)
 
         refresh_button = QPushButton("Refresh")
@@ -227,8 +233,10 @@ class MainWindow(QMainWindow):
         self.port_combo.clear()
         ports = list_ports()  # USB-to-serial adapters sorted first
         self.port_combo.addItems(ports)
-        if self._link.is_open and current in ports:
-            # Keep whatever is already connected selected.
+        if current:
+            # Keep whatever was already connected or hand-typed (e.g. a
+            # virtual/socat port like /dev/ttyGLIDER that never shows up in
+            # the auto-detected list) selected, rather than clobbering it.
             self.port_combo.setCurrentText(current)
         elif ports:
             # Otherwise default to the top entry, which is a USB adapter

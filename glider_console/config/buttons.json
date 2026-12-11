@@ -13,17 +13,53 @@
       ]
     },
     {
-      "name": "Power / Lab Mode",
+      "name": "Science",
       "buttons": [
-        { "label": "lab_mode on", "command": "lab_mode on", "cr": true },
-        { "label": "lab_mode off", "command": "lab_mode off", "cr": true, "confirm": true },
-        { "label": "sync_time", "command": "sync_time", "cr": true },
-        { "label": "zero_ocean_pressure", "command": "zero_ocean_pressure", "cr": true },
-        { "label": "clrdeverrs", "command": "clrdeverrs", "cr": true },
-        { "label": "logging on", "command": "logging on", "cr": true },
-        { "label": "logging off", "command": "logging off", "cr": true },
-        { "label": "boot app", "command": "boot app", "cr": true, "confirm": true },
-        { "label": "exit reset", "command": "exit reset", "cr": true, "confirm": true }
+        { "label": "consci", "command": "consci", "cr": true },
+        { "label": "loadmission sci_on.mi", "command": "loadmission sci_on.mi", "cr": true },
+        { "label": "loadmission sci_off.mi", "command": "loadmission sci_off.mi", "cr": true },
+        { "label": "UVP6 UART ...", "command": "uart j5 38400 c 1", "cr": false },
+        { "label": "debug BSD", "command": "put u_extctl_debug 4", "cr": true },
+        { "label": "type proglets.dat", "command": "type c:\\config\\proglets.dat", "cr": true },
+        { "label": "zs proglets.dat", "command": "zs c:\\config\\proglets.dat", "cr": true },
+        { "label": "type config ...", "command": "type c:\\config", "cr": false },
+        { "label": "MicroRider talk ...", "command": "u4stalk 4 9600 x 0", "cr": false },
+        { "label": "CTD (SBMB2) talk ...", "command": "u4stalk 0 9600 c 0", "cr": false },
+        { "label": "CTD (STM32) talk ...", "command": "uart j0 9600 c 0", "cr": false },
+        { "label": "AADI (STM32) talk ...", "command": "uart j1 9600 c 2", "cr": false },
+        { "label": "AADI (SBMB2) talk ...", "command": "u4stalk 1 9600 x 2", "cr": false },
+        { "label": "Open eDNA UART ...", "command": "uart j4 115200 c 0", "cr": false, "section": "eDNA" },
+        { "label": "Enable Passthrough ($MIRROR)", "command": "$MIRROR", "cr": true, "section": "eDNA" },
+        { "label": "Disable Passthrough ($QUIT)", "command": "$QUIT", "cr": true, "section": "eDNA" },
+        { "label": "CSTAT (status)", "command": "CSTAT", "cr": true, "section": "eDNA" },
+        { "label": "get sci_generic_f (ACK seen)", "command": "get sci_generic_f nodim", "cr": true, "section": "eDNA" },
+        { "label": "get sci_generic_g (RUN FIN seen)", "command": "get sci_generic_g nodim", "cr": true, "section": "eDNA" },
+        { "label": "debug BSD (eDNA)", "command": "put u_extctl_debug 4", "cr": true, "section": "eDNA" },
+        { "label": "max consci time 360000", "command": "put U_SCI_CMD_MAX_CONSCI_TIME 360000", "cr": true, "section": "eDNA" }
+      ]
+    },
+    {
+      "name": "File Transfer",
+      "buttons": [
+        { "label": "zr (receive)", "command": "zr", "cr": true },
+        { "label": "send *.*", "command": "send *.*", "cr": true },
+        { "label": "zs ...", "command": "zs ", "cr": false },
+        { "label": "zs config\\...", "command": "zs config\\", "cr": false },
+        { "label": "run status.mi", "command": "run status.mi", "cr": false },
+        { "label": "run uib01amr.mi", "command": "run uib01amr.mi", "cr": false },
+        { "label": "type mafiles\\surfac21.ma", "command": "type mafiles\\surfac21.ma", "cr": true },
+        { "label": "type mafiles\\yo14.ma", "command": "type mafiles\\yo14.ma", "cr": true },
+        { "label": "type mafiles\\...", "command": "type mafiles\\", "cr": false },
+        {
+          "label": "Send file(s) to glider (after 'zr')...",
+          "action": "zmodem_send",
+          "section": "Zmodem (local sz/rz)"
+        },
+        {
+          "label": "Receive file from glider (after 'zs')...",
+          "action": "zmodem_receive",
+          "section": "Zmodem (local sz/rz)"
+        }
       ]
     },
     {
@@ -44,6 +80,20 @@
         { "label": "put battpos -0.25", "command": "put c_battpos -0.25", "cr": true },
         { "label": "put battpos 0.25", "command": "put c_battpos 0.25", "cr": true },
         { "label": "put deadz_width 5", "command": "put f_de_oil_vol_deadz_width 5", "cr": true }
+      ]
+    },
+    {
+      "name": "Power / Lab Mode",
+      "buttons": [
+        { "label": "lab_mode on", "command": "lab_mode on", "cr": true },
+        { "label": "lab_mode off", "command": "lab_mode off", "cr": true, "confirm": true },
+        { "label": "sync_time", "command": "sync_time", "cr": true },
+        { "label": "zero_ocean_pressure", "command": "zero_ocean_pressure", "cr": true },
+        { "label": "clrdeverrs", "command": "clrdeverrs", "cr": true },
+        { "label": "logging on", "command": "logging on", "cr": true },
+        { "label": "logging off", "command": "logging off", "cr": true },
+        { "label": "boot app", "command": "boot app", "cr": true, "confirm": true },
+        { "label": "exit reset", "command": "exit reset", "cr": true, "confirm": true }
       ]
     },
     {
@@ -108,32 +158,6 @@
       ]
     },
     {
-      "name": "Science",
-      "buttons": [
-        { "label": "consci", "command": "consci", "cr": true },
-        { "label": "loadmission sci_on.mi", "command": "loadmission sci_on.mi", "cr": true },
-        { "label": "loadmission sci_off.mi", "command": "loadmission sci_off.mi", "cr": true },
-        { "label": "UVP6 UART ...", "command": "uart j5 38400 c 1", "cr": false },
-        { "label": "debug BSD", "command": "put u_extctl_debug 4", "cr": true },
-        { "label": "type proglets.dat", "command": "type c:\\config\\proglets.dat", "cr": true },
-        { "label": "zs proglets.dat", "command": "zs c:\\config\\proglets.dat", "cr": true },
-        { "label": "type config ...", "command": "type c:\\config", "cr": false },
-        { "label": "MicroRider talk ...", "command": "u4stalk 4 9600 x 0", "cr": false },
-        { "label": "CTD (SBMB2) talk ...", "command": "u4stalk 0 9600 c 0", "cr": false },
-        { "label": "CTD (STM32) talk ...", "command": "uart j0 9600 c 0", "cr": false },
-        { "label": "AADI (STM32) talk ...", "command": "uart j1 9600 c 2", "cr": false },
-        { "label": "AADI (SBMB2) talk ...", "command": "u4stalk 1 9600 x 2", "cr": false },
-        { "label": "Open eDNA UART ...", "command": "uart j4 115200 c 0", "cr": false, "section": "eDNA" },
-        { "label": "Enable Passthrough ($MIRROR)", "command": "$MIRROR", "cr": true, "section": "eDNA" },
-        { "label": "Disable Passthrough ($QUIT)", "command": "$QUIT", "cr": true, "section": "eDNA" },
-        { "label": "CSTAT (status)", "command": "CSTAT", "cr": true, "section": "eDNA" },
-        { "label": "get sci_generic_f (ACK seen)", "command": "get sci_generic_f nodim", "cr": true, "section": "eDNA" },
-        { "label": "get sci_generic_g (RUN FIN seen)", "command": "get sci_generic_g nodim", "cr": true, "section": "eDNA" },
-        { "label": "debug BSD (eDNA)", "command": "put u_extctl_debug 4", "cr": true, "section": "eDNA" },
-        { "label": "max consci time 360000", "command": "put U_SCI_CMD_MAX_CONSCI_TIME 360000", "cr": true, "section": "eDNA" }
-      ]
-    },
-    {
       "name": "Simulation",
       "buttons": [
         { "label": "just_electronics", "command": "just_electronics", "cr": true },
@@ -166,30 +190,6 @@
         { "label": "odas5ir -l 3000 -t 60 -d -n", "command": "odas5ir -f setup.cfg -l 3000 -t 60 -d -n", "cr": true },
         { "label": "type setup.cfg", "command": "type setup.cfg", "cr": true },
         { "label": "odas5ir ...", "command": "odas5ir -f setup.cfg ", "cr": false }
-      ]
-    },
-    {
-      "name": "File Transfer",
-      "buttons": [
-        { "label": "zr (receive)", "command": "zr", "cr": true },
-        { "label": "send *.*", "command": "send *.*", "cr": true },
-        { "label": "zs ...", "command": "zs ", "cr": false },
-        { "label": "zs config\\...", "command": "zs config\\", "cr": false },
-        { "label": "run status.mi", "command": "run status.mi", "cr": false },
-        { "label": "run uib01amr.mi", "command": "run uib01amr.mi", "cr": false },
-        { "label": "type mafiles\\surfac21.ma", "command": "type mafiles\\surfac21.ma", "cr": true },
-        { "label": "type mafiles\\yo14.ma", "command": "type mafiles\\yo14.ma", "cr": true },
-        { "label": "type mafiles\\...", "command": "type mafiles\\", "cr": false },
-        {
-          "label": "Send file(s) to glider (after 'zr')...",
-          "action": "zmodem_send",
-          "section": "Zmodem (local sz/rz)"
-        },
-        {
-          "label": "Receive file from glider (after 'zs')...",
-          "action": "zmodem_receive",
-          "section": "Zmodem (local sz/rz)"
-        }
       ]
     }
   ]

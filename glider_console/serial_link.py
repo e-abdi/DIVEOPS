@@ -7,6 +7,7 @@ bare carriage return (no line feed).
 """
 from __future__ import annotations
 
+import os
 import re
 
 import serial
@@ -32,12 +33,38 @@ def _device_sort_key(device: str) -> tuple[str, int]:
     return (device, -1)
 
 
+def _virtual_ports(dev_dir: str = "/dev") -> list[str]:
+    """Fixed-name virtual ports (e.g. /dev/ttyGLIDER) that a `socat`
+    bridge exposes as a symlink into /dev/pts. pyserial's own enumeration
+    is sysfs-based and only finds real hardware ttys, so these never show
+    up in serial.tools.list_ports.comports() -- scan for them here."""
+    found = []
+    try:
+        names = os.listdir(dev_dir)
+    except OSError:
+        return found
+    for name in names:
+        path = os.path.join(dev_dir, name)
+        if not os.path.islink(path):
+            continue
+        try:
+            target = os.readlink(path)
+        except OSError:
+            continue
+        if target.startswith("/dev/pts/") or target.startswith("pts/"):
+            found.append(path)
+    return found
+
+
 def list_ports() -> list[str]:
     """Serial ports, USB-to-serial adapters (the Freewave dongle) first,
-    lowest-numbered device first among those."""
+    lowest-numbered device first among those, then any virtual ports
+    (e.g. a socat-bridged /dev/ttyGLIDER) at the end."""
     ports = list(serial.tools.list_ports.comports())
     ports.sort(key=lambda p: (not _is_usb(p), _device_sort_key(p.device or "")))
-    return [p.device for p in ports]
+    devices = [p.device for p in ports]
+    devices.extend(v for v in _virtual_ports() if v not in devices)
+    return devices
 
 
 class SerialLink(QObject):
